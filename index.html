@@ -172,6 +172,7 @@ footer { border-top: 1px solid var(--line); padding: 32px 24px 48px; text-align:
       <li><a href="#compare">The two videos</a></li>
       <li><a href="#today">Claude today vs harness</a></li>
       <li><a href="#threed">The 3D version</a></li>
+      <li><a href="#field">20-second GPU reel</a></li>
       <li><a href="#bugs">What it caught</a></li>
       <li><a href="#arch">Architecture</a></li>
       <li><a href="#cost">Cost and speed</a></li>
@@ -188,12 +189,12 @@ footer { border-top: 1px solid var(--line); padding: 32px 24px 48px; text-align:
       <ul>
         <li><strong>The problem.</strong> Coding agents like Claude Code can already make videos by writing animation code. What they lack is direction: when to show what, how to open, how to keep a viewer watching. Left alone they produce a nice clip, not a reel people finish.</li>
         <li><strong>What we built.</strong> A harness: a command-line pipeline, a set of written rules, and a battery of automatic checks that an agent runs from a single sentence. The voice becomes the clock. Every visual is pinned to the exact word it illustrates, and a misplaced visual is rejected before anything renders.</li>
-        <li><strong>How we know it works.</strong> The finished file is measured by instruments that do not trust the plan: a second speech recognition pass, frame-by-frame motion analysis, on-device text recognition, and isolated re-renders of single frames. Our reel passed all 21 gates.</li>
+        <li><strong>How we know it works.</strong> The finished file is measured by instruments that do not trust the plan: a second speech recognition pass, frame-by-frame motion analysis, on-device text recognition, and isolated re-renders of single frames. Our reel passed every gate (22 on the 5-second reel, 41 on the 20-second one).</li>
         <li><strong>The result.</strong> The same 5-second subject made two ways. The bare-prompt version is silent and opens on a question in text. The harness version speaks, opens mid-motion, and lands every picture on its word.</li>
-        <li><strong>And in 3D.</strong> A third version keeps the same voice, timing and checks but draws the world as a real-time 3D render: a glass-backed phone, a camera dive into the chip, iridescent silicon. It passes the same 21 gates (<a href="#threed">section 10</a>).</li>
+        <li><strong>And in 3D.</strong> A third version keeps the same voice, timing and checks but draws the world as a real-time 3D render: a glass-backed phone, a camera dive into the chip, iridescent silicon. It passes the same gates (<a href="#threed">section 10</a>), and both looks were then field-tested on a 20-second reel (<a href="#field">section 11</a>).</li>
       </ul>
       <div class="stats">
-        <div class="stat"><b>21 / 21</b><span>quality gates passed on the final reel</span></div>
+        <div class="stat"><b>22 / 22</b><span>quality gates passed on the 5-second reel (41 / 41 on the 20-second one)</span></div>
         <div class="stat"><b>100%</b><span>of visual cues land on their word (vs 40% for random frames)</span></div>
         <div class="stat"><b>0 ms</b><span>offset between the soundtrack and the timing it was built on</span></div>
         <div class="stat"><b>~30 s</b><span>machine time, voice to QA report, on a laptop</span></div>
@@ -325,7 +326,7 @@ footer { border-top: 1px solid var(--line); padding: 32px 24px 48px; text-align:
         <div class="stage"><span class="who agent">Agent</span><b>Plan</b><p>Decide what the viewer sees on each important word.</p></div>
         <div class="stage"><span class="who harness">Harness</span><b>Lint + code</b><p>Direction rules checked; the plan becomes typed code.</p></div>
         <div class="stage"><span class="who agent">Agent</span><b>Scenes</b><p>Draw the world in code: the phone, the chip, the physics.</p></div>
-        <div class="stage"><span class="who harness">Harness</span><b>Render + QA</b><p>Render, then 21 checks on the finished file. Fix and repeat until it passes.</p></div>
+        <div class="stage"><span class="who harness">Harness</span><b>Render + QA</b><p>Render, then 22 to 41 checks on the finished file (more for longer reels). Fix and repeat until it passes.</p></div>
       </div>
       <h3>1. Research</h3>
       <p>The agent writes <code>research.md</code>: one claim per line, each with a link it actually opened. For our reel: a phone's accelerometer is a tiny silicon mass on springs, gravity makes it sag, and the sag is read as a change in capacitance between interlocking comb-shaped fingers (sources: STMicroelectronics, an arXiv paper modelling the phone accelerometer, and patents). The check refuses placeholders and claims without real links.</p>
@@ -352,7 +353,7 @@ reel align phone-down                         <span class="c-c"># words.json</sp
 reel plan phone-down                          <span class="c-c"># lint + generated.ts</span>
 reel stills phone-down --frames 0,75,262      <span class="c-c"># look before rendering</span>
 reel render phone-down
-reel qa phone-down                            <span class="c-c"># 21 gates</span>
+reel qa phone-down                            <span class="c-c"># 22 gates</span>
 reel status phone-down                        <span class="c-c"># which stages are stale</span>
 reel all phone-down --revoice                 <span class="c-c"># the whole chain again with a new voice take</span></code></pre>
         <p>With an agent, all of it starts from one slash command: <code>/explainer how your phone knows which way is down</code>.</p>
@@ -392,7 +393,7 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
           <tr><td><code>Q5</code></td><td>Each visual cue causes motion where and when it should: 100% of cues, against 40% for randomly picked frames</td><td class="ok">pass</td></tr>
           <tr><td><code>Q6</code></td><td>The caption changes on every spoken word (100%)</td><td class="ok">pass</td></tr>
           <tr><td><code>Q7</code></td><td>No frozen stretch, no harsh flashes</td><td class="ok">pass</td></tr>
-          <tr><td><code>Q8</code></td><td>Frames rendered on their own match the full render (37.9 to 43.1 dB similarity), so no frame depends on hidden state</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q8</code></td><td>Frames rendered on their own, including mid-transition frames, match a lossless render of the frames leading up to them (identical on every checked frame), so no frame depends on hidden state</td><td class="ok">pass</td></tr>
           <tr><td><code>Q9</code></td><td>On-device text recognition can read each boxed keyword and the title where they belong</td><td class="ok">pass</td></tr>
         </tbody>
       </table></div>
@@ -406,7 +407,7 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
           <li><strong>Soundtrack sync:</strong> normalised cross-correlation of 1 ms loudness envelopes between the rendered audio and the voice file the timings were measured on. Must be within one frame (16.7 ms).</li>
           <li><strong>Cue landing:</strong> frames are decoded with ffmpeg into numpy; per-frame difference is measured inside each cue's declared screen region. A cue passes if the 12 frames after it move clearly more than the frames before it. The same test on 60 random frames gives the chance rate, so "100% vs 40%" is a real lift, not luck.</li>
           <li><strong>Caption sync:</strong> the same difference test on the caption band at every word start.</li>
-          <li><strong>Seek safety:</strong> three frames are rendered in fresh, separate processes in shuffled order and compared to the same frames of the full render (PSNR). Animation that secretly depends on previous frames fails this.</li>
+          <li><strong>Seek safety:</strong> frames at the start, the end and inside every camera move and big entrance are rendered in fresh, separate processes and compared with a lossless render of the 20 frames leading up to each one (PSNR, gate 40 dB). Animation that secretly depends on earlier frames fails this. Encoding loss is measured separately against the MP4 and reported as a note, because a frame full of fine detail can compress to under 30 dB without anything being wrong.</li>
           <li><strong>OCR:</strong> a 35-line Swift tool using Apple's Vision framework, compiled once and cached. Lookalike letters from other alphabets are folded before matching.</li>
         </ul>
       </div></details>
@@ -453,7 +454,7 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
           <tr><td>Captions</td><td>Whatever it writes; often a headline per scene</td><td>Word by word from the same clock, keyword boxes, cannot drift</td></tr>
           <tr><td>Hook and pacing</td><td>Depends on the prompt; often opens on a title</td><td>Enforced: motion on frame 0, voice within 0.35 s, no dead air over 1.2 s</td></tr>
           <tr><td>Facts</td><td>Written from the model's own knowledge</td><td>Every claim needs a source link, or the script check fails</td></tr>
-          <tr><td>Review</td><td>Can look at frames when asked; judgement only</td><td>21 measured gates on the finished file, plus a contact sheet to look at</td></tr>
+          <tr><td>Review</td><td>Can look at frames when asked; judgement only</td><td>22 to 41 measured gates on the finished file, plus a contact sheet to look at</td></tr>
           <tr><td>Same quality next time</td><td>Varies with each prompt and session</td><td>Same rules, same checks, every reel</td></tr>
           <tr><td>What you get back</td><td>A video</td><td>A video, a QA report and the sources behind every claim</td></tr>
           <tr><td>A 3D-rendered look</td><td>Possible if you know to ask for three.js and set it up yourself</td><td>A documented path: fork the reel, write a 3D scene; the same voice, timing and checks apply</td></tr>
@@ -487,12 +488,12 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
       <div class="table-wrap"><table>
         <thead><tr><th>Measure</th><th>B: flat 2D</th><th>C: 3D rendered</th></tr></thead>
         <tbody>
-          <tr><td>Quality gates</td><td>21 / 21</td><td>21 / 21</td></tr>
-          <tr><td>Cues that land on their word</td><td>100% (random frames 40%)</td><td>100% (random frames 42%)</td></tr>
+          <tr><td>Quality gates</td><td>22 / 22</td><td>22 / 22</td></tr>
+          <tr><td>Cues that land on their word</td><td>100% (random frames 40%)</td><td>100% (random frames 47%)</td></tr>
           <tr><td>Caption changes on each word</td><td>100%</td><td>92%</td></tr>
           <tr><td>Motion in the first quarter second (per second)</td><td>77</td><td>103</td></tr>
           <tr><td>Average motion (per second)</td><td>60</td><td>126</td></tr>
-          <tr><td>Frames rendered alone vs full render</td><td>37.9 to 43.1 dB</td><td>38.0 to 42.0 dB</td></tr>
+          <tr><td>Frames rendered alone vs in sequence</td><td>identical</td><td>identical (after the fix below)</td></tr>
           <tr><td>Render time (300 frames)</td><td>about 7 s</td><td>about 12 s</td></tr>
           <tr><td>Voice and timing</td><td colspan="2">identical (forked)</td></tr>
         </tbody>
@@ -502,6 +503,7 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
         <li><strong>The insides were invisible.</strong> The glass looked like solid navy. In three.js, objects marked as transparent are left out of the glass's see-through pass, and every fadeable part had been marked transparent from the start. Parts are now transparent only while they are actually fading.</li>
         <li><strong>A white blow-out mid-dive.</strong> The chip's glow scaled up with the world and flooded the frame. It now fades out in the first fifth of the dive.</li>
         <li><strong>The gravity arrow was off-screen,</strong> and the phone covered the caption. The camera moved back and the phone moved below the caption band.</li>
+        <li><strong>A fade that worked in isolation but not in sequence.</strong> In three.js, a material first compiled as opaque bakes full opacity into its shader. When it later started to fade, the fade silently failed, but only when earlier frames had been rendered first, which is how a real render works. The published 5-second 3D reel had this bug in its dive (a white blow-out at 2 seconds). The seek gate caught it on the 20-second reel once it started checking mid-transition frames. Fading materials now get a fresh, correctly compiled copy when they begin to fade, and both 3D reels were re-rendered.</li>
         <li><strong>Captions got harder to read.</strong> With a 3D world moving behind them, the caption gate failed at 85%. The fix was a craft one, not a looser threshold: a soft dark scrim behind the caption band, now an engine option for any moving world. Captions then passed at 92% and read clearly on every frame.</li>
       </ul>
       <div class="plain"><strong>The takeaway</strong><p>The harness separates direction from rendering. Swapping a flat illustration for a 3D render changed one folder of scene code. The voice, the timing, the captions and every check carried over untouched, and the checks are what caught the four problems the new look introduced.</p></div>
@@ -511,8 +513,45 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
       </figure>
     </section>
 
+    <section id="field">
+      <h2><span class="num">11</span>Field test: a 20-second GPU reel, in 2D and 3D</h2>
+      <p>Five seconds proves the mechanism. To test the harness on the length people actually post, we made a 20-second trivia reel about graphics cards, in both looks, from the same script, voice and timing. The brief was "intense, technical and fun".</p>
+      <div class="plain"><strong>The script</strong><p>"Your graphics card does more math in one second than every person on Earth could do in nearly three hours. The trick? It doesn't think harder. It thinks wider. Sixteen thousand tiny cores split the screen, working in squads of thirty-two that move in lockstep. Eight million pixels, over a hundred times a second."</p></div>
+      <p>Every number on screen comes from the research file: 16,384 CUDA cores and 82.6 trillion operations a second (NVIDIA's RTX 4090 specification), about 8.3 billion people (UN projection for 2026), 2 h 46 min at one sum per person per second (the division, shown on screen), warps of 32 threads that execute the same instruction (NVIDIA's CUDA programming guide), 8,294,400 pixels in a 4K frame, and 116 frames a second (TechSpot's 4K average for the card).</p>
+      <figure class="figure wide">
+        <video src="media/gpu-b-vs-c.mp4" poster="media/gpu-b-vs-c-poster.jpg" controls playsinline preload="none" style="width:100%;max-width:760px;border-radius:14px;border:1px solid var(--line);background:#000"></video>
+        <figcaption>Left: version B (flat 2D, the 16,384 cores drawn on a canvas). Right: version C (3D, 16,384 instanced cubes). Same voice, same words, same 26 cues.</figcaption>
+      </figure>
+      <div class="trio wide" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+        <div><img src="media/gpu-c-at-1.5.jpg" alt="Version C at 1.5 seconds: a 3D graphics card with spinning fans above a racing operations counter." loading="lazy"><div class="media-label">Act 1: the card and its count</div></div>
+        <div><img src="media/gpu-c-at-9.6.jpg" alt="Version C at 9.6 seconds: the giant core shatters into a wide field of glowing cores." loading="lazy"><div class="media-label">Act 2: it thinks wider</div></div>
+        <div><img src="media/gpu-c-at-13.4.jpg" alt="Version C at 13.4 seconds: 16,384 cubes showing a neon sunset frame, one warp of 32 highlighted." loading="lazy"><div class="media-label">Act 3: squads of 32</div></div>
+        <div><img src="media/gpu-c-at-16.0.jpg" alt="Version C at 16 seconds: the cores flash forward together in lockstep." loading="lazy"><div class="media-label">Act 3: lockstep</div></div>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Measure</th><th>B: flat 2D</th><th>C: 3D rendered</th></tr></thead>
+        <tbody>
+          <tr><td>Quality gates</td><td>41 / 41</td><td>41 / 41</td></tr>
+          <tr><td>Cues that land on their word (26 cues)</td><td>100% (random frames 60%)</td><td>100% (random frames 63%)</td></tr>
+          <tr><td>Caption changes on each word</td><td>100%</td><td>98%</td></tr>
+          <tr><td>Words heard back from the finished file</td><td colspan="2">54 of 54, 0% error, soundtrack offset 0 ms</td></tr>
+          <tr><td>Average motion (per second)</td><td>123</td><td>135</td></tr>
+          <tr><td>Render time (1,200 frames)</td><td>about 1 min</td><td>about 2 min</td></tr>
+        </tbody>
+      </table></div>
+      <h3>What the harness learned on the long run</h3>
+      <ul>
+        <li><strong>The bigger speech model failed.</strong> On a 20-second clip the medium recognition model collapsed the last 14 words onto one instant. The sanity guard refused it, and recognition now tries each installed model and keeps the first whose timings are plausible (the small model timed all 54 words).</li>
+        <li><strong>Spoken numbers.</strong> "Thirty-two" and "32" now normalise to the same word, so a recogniser writing digits cannot break the timing.</li>
+        <li><strong>Captions are now optimised, not greedy.</strong> A small optimiser picks each sentence's page breaks: never end on "of" or "than", never strand "hours." alone, never split "sixteen / thousand".</li>
+        <li><strong>A hard flash was caught.</strong> The burst on "wider" jumped the whole frame's brightness in one frame; the flash gate failed it, and it became a soft, ramped bloom.</li>
+        <li><strong>A real 3D bug, and a wrong instrument.</strong> Checking mid-transition frames caught the 3D fade bug described in section 10. The same stricter check then failed a 2D frame that turned out to be pure video compression, so seek safety now compares two lossless renders and reports compression separately.</li>
+        <li><strong>3D worlds need a calm band for text.</strong> The push-in flooded the bottom title in 3D, where the grid cannot simply be clipped, so the engine gained a kicker scrim to match the caption scrim.</li>
+      </ul>
+    </section>
+
     <section id="bugs">
-      <h2><span class="num">11</span>What the harness caught</h2>
+      <h2><span class="num">12</span>What the harness caught</h2>
       <p>The most convincing argument for a harness is what happened while building this one. Each of these problems would have shipped in a normal workflow. Each one was caught by a check, fixed at its cause, and then locked in with an automated test so it cannot come back.</p>
       <div class="bug"><span class="found">Caught by the timing sanity guard</span><h3>Word timings that were pure fiction</h3><p>The first alignment claimed the last word lasted 25 seconds and nine words were squeezed into a third of a second. The cause was a single flag passed to the speech recogniser that disables its timestamps; it then invents them. The flag is gone, and the harness now refuses timings that look like that pattern instead of quietly building a broken video on them.</p></div>
       <div class="bug"><span class="found">Caught by testing the checks themselves</span><h3>A blank template passed the script check</h3><p>Placeholder hooks counted as five hooks and "https://..." counted as a source. The checks now reject placeholders, demand real links, and require an actual voice script. A check that passes an empty form is worse than no check.</p></div>
@@ -531,7 +570,7 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
     </section>
 
     <section id="arch">
-      <h2><span class="num">12</span>Architecture and engineering choices</h2>
+      <h2><span class="num">13</span>Architecture and engineering choices</h2>
       <p>The harness is about 4,500 lines of TypeScript (including the 2D and 3D reels), 220 lines of Python, 35 lines of Swift and a small Bash entry point, with 28 automated tests.</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Language</th><th>Used for</th></tr></thead>
@@ -586,7 +625,7 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="cost">
-      <h2><span class="num">13</span>Cost and speed</h2>
+      <h2><span class="num">14</span>Cost and speed</h2>
       <div class="stats">
         <div class="stat"><b>&lt; $0.01</b><span>voice per take (Gemini Flash TTS, about $0.002)</span></div>
         <div class="stat"><b>&lt; $0.02</b><span>all external API spend, research included</span></div>
@@ -597,7 +636,7 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="pm">
-      <h2><span class="num">14</span>For product and marketing</h2>
+      <h2><span class="num">15</span>For product and marketing</h2>
       <h3>What this unlocks</h3>
       <ul>
         <li><strong>Explainers on demand.</strong> One sentence in, a finished vertical reel out: researched, sourced, voiced, captioned and checked.</li>
@@ -613,7 +652,7 @@ tests/                     26 tests</code></pre>
         <tbody>
           <tr><td>Workflow</td><td>Slash command, research, script, voice, word timing, code scenes, render</td><td>Same shape, each step a checked command</td></tr>
           <tr><td>Art direction</td><td>A refined look, proven reels, an optional animated character of you</td><td>A clean house look; scene quality depends on the agent's scene code</td></tr>
-          <tr><td>Checks</td><td>The agent reviews its own frames</td><td>21 automated gates on the finished file, plus the direction lint before render</td></tr>
+          <tr><td>Checks</td><td>The agent reviews its own frames</td><td>22 to 41 automated gates on the finished file, plus the direction lint before render</td></tr>
           <tr><td>Timing safety</td><td>Scenes start on their word</td><td>Cue names are compiled types; stale timing is refused</td></tr>
           <tr><td>Price</td><td>$99 launch ($199 list), one-time</td><td>Internal; pennies of API spend per reel</td></tr>
         </tbody>
@@ -621,7 +660,7 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="limits">
-      <h2><span class="num">15</span>Limits and next steps</h2>
+      <h2><span class="num">16</span>Limits and next steps</h2>
       <ul>
         <li><strong>The look is only as good as the scene code.</strong> The harness makes direction precise and verified; it does not replace taste. Version C shows a 3D look is a scene-level change, but a richer 3D library (hands, fingers, organic shapes, soft shadows, depth of field) still has to be built.</li>
         <li><strong>English only</strong> for now, because timing comes from English speech recognition unless a provider returns its own timings.</li>
@@ -631,7 +670,7 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="glossary">
-      <h2><span class="num">16</span>Glossary</h2>
+      <h2><span class="num">17</span>Glossary</h2>
       <dl class="glossary">
         <dt>Agent</dt><dd>An AI that does multi-step work with tools (reading files, running commands), such as Claude Code.</dd>
         <dt>Harness</dt><dd>The pipeline, rules and checks around an agent that make it do a job the same good way every time.</dd>
@@ -650,7 +689,7 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="appendix">
-      <h2><span class="num">17</span>Appendix: sources</h2>
+      <h2><span class="num">18</span>Appendix: sources</h2>
       <h3>About the subject of the reel</h3>
       <ul>
         <li><a href="https://www.st.com/content/st_com/en/support/learning/essentials-and-insights/mems/how-does-a-mems-sensor-work.html">STMicroelectronics: How does a MEMS sensor work?</a></li>
@@ -658,6 +697,13 @@ tests/                     26 tests</code></pre>
         <li><a href="https://maketecheasier.com/how-phone-accelerometer-works/">How a phone accelerometer works (Make Tech Easier)</a></li>
         <li><a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11377346">US patent 11377346: low-noise multi-axis MEMS accelerometer</a></li>
         <li><a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8320970">US patent 8320970: mobile device display management</a></li>
+      </ul>
+      <h3>About the GPU reel</h3>
+      <ul>
+        <li><a href="https://www.nvidia.com/en-us/geforce/graphics-cards/40-series/rtx-4090.html">NVIDIA GeForce RTX 4090 specifications</a> and <a href="https://tomshardware.com/reviews/nvidia-geforce-rtx-4090-review">Tom's Hardware review</a> (16,384 CUDA cores, 82.6 TFLOPS FP32)</li>
+        <li><a href="https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/programming-model.html">NVIDIA CUDA programming guide: programming model</a> (warps of 32 threads, SIMT)</li>
+        <li><a href="https://statisticstimes.com/demographics/world-population.php">World population 2026 (UN World Population Prospects 2024)</a></li>
+        <li><a href="https://www.techspot.com/review/2544-nvidia-geforce-rtx-4090/">TechSpot RTX 4090 review</a> (116 fps average at 4K)</li>
       </ul>
       <h3>About the product we studied</h3>
       <ul>
