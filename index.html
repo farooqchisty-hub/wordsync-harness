@@ -150,7 +150,7 @@ footer { border-top: 1px solid var(--line); padding: 32px 24px 48px; text-align:
     <p class="kicker">Build notes · December 2026</p>
     <h1>Teaching an AI agent to direct video, not just make it</h1>
     <p class="lede">We built a harness that turns one sentence into a researched, voiced explainer reel where every picture lands on its spoken word, then checks the finished video frame by frame before calling it done. This is the whole story: what we studied, how it works, what it caught, and how it compares with the usual way.</p>
-    <div class="meta"><span>Built with Claude Code</span><span>Remotion · TypeScript · Python · Swift</span><span>About 25 minutes to read</span></div>
+    <div class="meta"><span>Built with Claude Code</span><span>Remotion · TypeScript · Python · Swift</span><span>About 30 minutes to read</span></div>
     <div class="hero-media">
       <video src="media/side-by-side.mp4" poster="media/side-by-side-poster.jpg" controls playsinline preload="metadata"></video>
       <div class="cap">Left: what an agent makes from one bare prompt. Right: the same subject made with the harness. Both are exactly 5 seconds. Turn the sound on: only the right one speaks.</div>
@@ -170,6 +170,8 @@ footer { border-top: 1px solid var(--line); padding: 32px 24px 48px; text-align:
       <li><a href="#rules">Rules as code</a></li>
       <li><a href="#qa">How we know it is good</a></li>
       <li><a href="#compare">The two videos</a></li>
+      <li><a href="#today">Claude today vs harness</a></li>
+      <li><a href="#threed">The 3D version</a></li>
       <li><a href="#bugs">What it caught</a></li>
       <li><a href="#arch">Architecture</a></li>
       <li><a href="#cost">Cost and speed</a></li>
@@ -188,6 +190,7 @@ footer { border-top: 1px solid var(--line); padding: 32px 24px 48px; text-align:
         <li><strong>What we built.</strong> A harness: a command-line pipeline, a set of written rules, and a battery of automatic checks that an agent runs from a single sentence. The voice becomes the clock. Every visual is pinned to the exact word it illustrates, and a misplaced visual is rejected before anything renders.</li>
         <li><strong>How we know it works.</strong> The finished file is measured by instruments that do not trust the plan: a second speech recognition pass, frame-by-frame motion analysis, on-device text recognition, and isolated re-renders of single frames. Our reel passed all 21 gates.</li>
         <li><strong>The result.</strong> The same 5-second subject made two ways. The bare-prompt version is silent and opens on a question in text. The harness version speaks, opens mid-motion, and lands every picture on its word.</li>
+        <li><strong>And in 3D.</strong> A third version keeps the same voice, timing and checks but draws the world as a real-time 3D render: a glass-backed phone, a camera dive into the chip, iridescent silicon. It passes the same 21 gates (<a href="#threed">section 10</a>).</li>
       </ul>
       <div class="stats">
         <div class="stat"><b>21 / 21</b><span>quality gates passed on the final reel</span></div>
@@ -437,8 +440,79 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
       </div>
     </section>
 
+    <section id="today">
+      <h2><span class="num">09</span>What Claude can do today, and what the harness adds</h2>
+      <p>To be fair to the baseline: Claude Code is already a capable video maker. It can write animation as code (Remotion, HTML-based renderers), render a finished MP4 on your machine, call a text-to-speech service if you give it a key, use ffmpeg, follow published skills such as Remotion's best practices, and look at its own frames when asked. Version A shows exactly that: a correct, tidy explainer in about five minutes from one sentence.</p>
+      <p>What it does not do on its own is <em>direct</em>. Nothing makes it time pictures to speech, open on motion, source its facts or prove the result. Those depend on how well you prompt it, every single time. The harness turns each of them into a step that runs the same way every time and a check that cannot be skipped.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Capability</th><th>Claude Code out of the box</th><th>With the harness</th></tr></thead>
+        <tbody>
+          <tr><td>Make a video file</td><td>Yes: writes Remotion or HTML animation code and renders an MP4</td><td>Same engine, run through one guarded <code>reel render</code></td></tr>
+          <tr><td>Voiceover</td><td>Only if you ask, and you wire up the API and the timing yourself</td><td>Built in: four providers, silence trimmed, fitted to the length, loudness normalised</td></tr>
+          <tr><td>Pictures timed to speech</td><td>Timed with typed-in frame numbers; a new voice take breaks every one</td><td>Every visual pinned to a spoken word; a new take re-times everything; a late visual is rejected before rendering</td></tr>
+          <tr><td>Captions</td><td>Whatever it writes; often a headline per scene</td><td>Word by word from the same clock, keyword boxes, cannot drift</td></tr>
+          <tr><td>Hook and pacing</td><td>Depends on the prompt; often opens on a title</td><td>Enforced: motion on frame 0, voice within 0.35 s, no dead air over 1.2 s</td></tr>
+          <tr><td>Facts</td><td>Written from the model's own knowledge</td><td>Every claim needs a source link, or the script check fails</td></tr>
+          <tr><td>Review</td><td>Can look at frames when asked; judgement only</td><td>21 measured gates on the finished file, plus a contact sheet to look at</td></tr>
+          <tr><td>Same quality next time</td><td>Varies with each prompt and session</td><td>Same rules, same checks, every reel</td></tr>
+          <tr><td>What you get back</td><td>A video</td><td>A video, a QA report and the sources behind every claim</td></tr>
+          <tr><td>A 3D-rendered look</td><td>Possible if you know to ask for three.js and set it up yourself</td><td>A documented path: fork the reel, write a 3D scene; the same voice, timing and checks apply</td></tr>
+        </tbody>
+      </table></div>
+      <div class="plain"><strong>In plain terms</strong><p>Out of the box, Claude is a talented animator with no director. The harness adds the director (when each picture lands), the script supervisor (every fact sourced, the hook first) and the QA desk (nothing ships until it measures right). The talent was already there; the harness makes it reliable.</p></div>
+    </section>
+
+    <section id="threed">
+      <h2><span class="num">10</span>Version C: the 3D-rendered look</h2>
+      <p>Version B proved the direction works, but it is flat illustration. The reels we studied look <em>rendered</em>: lit glass, metal, depth, a camera that moves through space. So we kept everything that makes the reel work (the voice, the word timings, the cues, the captions, all 21 checks) and replaced only the picture layer with a real-time 3D scene. One command copied the reel with its exact voice and timings (<code>reel fork</code>), so the only difference between B and C is the look.</p>
+      <figure class="figure wide">
+        <video src="media/b-vs-c-side-by-side.mp4" poster="media/b-vs-c-poster.jpg" controls playsinline preload="none" style="width:100%;max-width:760px;border-radius:14px;border:1px solid var(--line);background:#000"></video>
+        <figcaption>Left: version B (flat 2D). Right: version C (3D rendered). Same voice, same words, same cue frames.</figcaption>
+      </figure>
+      <div class="trio wide">
+        <div><img src="media/c-at-0.0.jpg" alt="Version C frame zero: a glass-backed phone tumbling in a dark studio, circuit board and glowing chip visible inside." loading="lazy"><div class="media-label">0.0 s: glass phone, chip glowing</div></div>
+        <div><img src="media/c-at-2.0.jpg" alt="Version C at 2 seconds: the camera has dived into the chip and the silicon die appears in perspective." loading="lazy"><div class="media-label">2.0 s: inside the chip</div></div>
+        <div><img src="media/c-at-4.5.jpg" alt="Version C at 4.5 seconds: the silicon die in three-quarter view, springs molten gold, labelled, title ACCELEROMETER." loading="lazy"><div class="media-label">4.5 s: springs, gold</div></div>
+      </div>
+      <h3>What changed in the picture</h3>
+      <ul>
+        <li><strong>A real 3D engine.</strong> three.js, through Remotion's three.js integration. Every frame is still a pure function of time, so frames rendered on their own still match the full render.</li>
+        <li><strong>Physical materials.</strong> A transmissive glass back that shows the circuit board, a brushed titanium frame, a foil battery, a black epoxy chip and iridescent silicon with a clearcoat.</li>
+        <li><strong>Studio light.</strong> A procedural studio environment for reflections, a warm key, a blue rim light, and moving lights that make real glints on "phone" and "silicon".</li>
+        <li><strong>A real camera move.</strong> The dive scales the whole world 21 times around the chip while the package lid dissolves, then orbits into a three-quarter view of the die.</li>
+        <li><strong>Labels that stay on target.</strong> Each callout is placed by projecting its 3D point through the same camera maths the renderer uses, so "SILICON" always touches the silicon.</li>
+        <li><strong>Nothing downloaded.</strong> No 3D model files and no images: every shape and texture (circuit traces, wafer grid, foil) is generated in code.</li>
+      </ul>
+      <h3>B and C, measured</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Measure</th><th>B: flat 2D</th><th>C: 3D rendered</th></tr></thead>
+        <tbody>
+          <tr><td>Quality gates</td><td>21 / 21</td><td>21 / 21</td></tr>
+          <tr><td>Cues that land on their word</td><td>100% (random frames 40%)</td><td>100% (random frames 42%)</td></tr>
+          <tr><td>Caption changes on each word</td><td>100%</td><td>92%</td></tr>
+          <tr><td>Motion in the first quarter second (per second)</td><td>77</td><td>103</td></tr>
+          <tr><td>Average motion (per second)</td><td>60</td><td>126</td></tr>
+          <tr><td>Frames rendered alone vs full render</td><td>37.9 to 43.1 dB</td><td>38.0 to 42.0 dB</td></tr>
+          <tr><td>Render time (300 frames)</td><td>about 7 s</td><td>about 12 s</td></tr>
+          <tr><td>Voice and timing</td><td colspan="2">identical (forked)</td></tr>
+        </tbody>
+      </table></div>
+      <h3>What the checks caught in 3D</h3>
+      <ul>
+        <li><strong>The insides were invisible.</strong> The glass looked like solid navy. In three.js, objects marked as transparent are left out of the glass's see-through pass, and every fadeable part had been marked transparent from the start. Parts are now transparent only while they are actually fading.</li>
+        <li><strong>A white blow-out mid-dive.</strong> The chip's glow scaled up with the world and flooded the frame. It now fades out in the first fifth of the dive.</li>
+        <li><strong>The gravity arrow was off-screen,</strong> and the phone covered the caption. The camera moved back and the phone moved below the caption band.</li>
+        <li><strong>Captions got harder to read.</strong> With a 3D world moving behind them, the caption gate failed at 85%. The fix was a craft one, not a looser threshold: a soft dark scrim behind the caption band, now an engine option for any moving world. Captions then passed at 92% and read clearly on every frame.</li>
+      </ul>
+      <div class="plain"><strong>The takeaway</strong><p>The harness separates direction from rendering. Swapping a flat illustration for a 3D render changed one folder of scene code. The voice, the timing, the captions and every check carried over untouched, and the checks are what caught the four problems the new look introduced.</p></div>
+      <figure class="figure wide">
+        <img src="media/qa-contact-sheet-3d.jpg" alt="QA contact sheet of version C: frame zero and the frame after each of the eight cues." loading="lazy" style="border-radius:10px;border:1px solid var(--line)">
+        <figcaption>Version C's QA contact sheet: frame zero and the moment after each cue.</figcaption>
+      </figure>
+    </section>
+
     <section id="bugs">
-      <h2><span class="num">09</span>What the harness caught</h2>
+      <h2><span class="num">11</span>What the harness caught</h2>
       <p>The most convincing argument for a harness is what happened while building this one. Each of these problems would have shipped in a normal workflow. Each one was caught by a check, fixed at its cause, and then locked in with an automated test so it cannot come back.</p>
       <div class="bug"><span class="found">Caught by the timing sanity guard</span><h3>Word timings that were pure fiction</h3><p>The first alignment claimed the last word lasted 25 seconds and nine words were squeezed into a third of a second. The cause was a single flag passed to the speech recogniser that disables its timestamps; it then invents them. The flag is gone, and the harness now refuses timings that look like that pattern instead of quietly building a broken video on them.</p></div>
       <div class="bug"><span class="found">Caught by testing the checks themselves</span><h3>A blank template passed the script check</h3><p>Placeholder hooks counted as five hooks and "https://..." counted as a source. The checks now reject placeholders, demand real links, and require an actual voice script. A check that passes an empty form is worse than no check.</p></div>
@@ -457,13 +531,14 @@ reel all phone-down --revoice                 <span class="c-c"># the whole chai
     </section>
 
     <section id="arch">
-      <h2><span class="num">10</span>Architecture and engineering choices</h2>
-      <p>The harness is about 3,700 lines of TypeScript, 220 lines of Python, 35 lines of Swift and a small Bash entry point, with 26 automated tests.</p>
+      <h2><span class="num">12</span>Architecture and engineering choices</h2>
+      <p>The harness is about 4,500 lines of TypeScript (including the 2D and 3D reels), 220 lines of Python, 35 lines of Swift and a small Bash entry point, with 28 automated tests.</p>
       <div class="table-wrap"><table>
         <thead><tr><th>Language</th><th>Used for</th></tr></thead>
         <tbody>
           <tr><td>TypeScript (Node)</td><td>The <code>reel</code> CLI: contracts, voice processing, alignment, plan resolution, direction lint, code generation, render and QA orchestration</td></tr>
-          <tr><td>TypeScript + React (Remotion)</td><td>The video engine (caption, keyword box, labels, title, grain) and per-reel scene code; every frame a pure function of time</td></tr>
+          <tr><td>TypeScript + React (Remotion)</td><td>The video engine (caption, keyword box, labels, title, grain, caption scrim) and per-reel scene code; every frame a pure function of time</td></tr>
+          <tr><td>three.js (react-three-fiber)</td><td>The 3D reel: physically based glass and metal, a procedural studio environment, iridescent silicon, the dive and the projected callouts</td></tr>
           <tr><td>Python (numpy, Pillow)</td><td>Frame analysis: motion per region, caption sync, freezes, flashes, seek PSNR, contact sheets, charts; run through <code>uv</code> with inline dependencies</td></tr>
           <tr><td>Swift (Apple Vision)</td><td>On-device OCR of keywords and titles</td></tr>
           <tr><td>C++ tools via CLI</td><td>whisper.cpp for speech recognition, ffmpeg for audio, loudness, decoding and encoding</td></tr>
@@ -511,7 +586,7 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="cost">
-      <h2><span class="num">11</span>Cost and speed</h2>
+      <h2><span class="num">13</span>Cost and speed</h2>
       <div class="stats">
         <div class="stat"><b>&lt; $0.01</b><span>voice per take (Gemini Flash TTS, about $0.002)</span></div>
         <div class="stat"><b>&lt; $0.02</b><span>all external API spend, research included</span></div>
@@ -522,7 +597,7 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="pm">
-      <h2><span class="num">12</span>For product and marketing</h2>
+      <h2><span class="num">14</span>For product and marketing</h2>
       <h3>What this unlocks</h3>
       <ul>
         <li><strong>Explainers on demand.</strong> One sentence in, a finished vertical reel out: researched, sourced, voiced, captioned and checked.</li>
@@ -546,17 +621,17 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="limits">
-      <h2><span class="num">13</span>Limits and next steps</h2>
+      <h2><span class="num">15</span>Limits and next steps</h2>
       <ul>
-        <li><strong>The look is only as good as the scene code.</strong> The harness makes direction precise and verified; it does not replace taste. The reference reels use lit, textured, almost 3D illustration; ours is clean flat SVG.</li>
+        <li><strong>The look is only as good as the scene code.</strong> The harness makes direction precise and verified; it does not replace taste. Version C shows a 3D look is a scene-level change, but a richer 3D library (hands, fingers, organic shapes, soft shadows, depth of field) still has to be built.</li>
         <li><strong>English only</strong> for now, because timing comes from English speech recognition unless a provider returns its own timings.</li>
         <li><strong>Five seconds is a test.</strong> The format that performs runs 60 to 90 seconds. Longer reels exercise chapter markers, beat planning and asset reuse that this run did not need.</li>
       </ul>
-      <p>Next: an ElevenLabs key for exact provider timings, a full 60 to 90 second reel, a library of reusable scene components (phone, chip, hand, field lines), and an art-direction pass toward lit, textured objects.</p>
+      <p>Next: an ElevenLabs key for exact provider timings, a full 60 to 90 second reel in 3D, a library of reusable 3D scene components (phone, chip, hand, field lines), and post-processing (bloom, depth of field) for the last step toward a cinematic render.</p>
     </section>
 
     <section id="glossary">
-      <h2><span class="num">14</span>Glossary</h2>
+      <h2><span class="num">16</span>Glossary</h2>
       <dl class="glossary">
         <dt>Agent</dt><dd>An AI that does multi-step work with tools (reading files, running commands), such as Claude Code.</dd>
         <dt>Harness</dt><dd>The pipeline, rules and checks around an agent that make it do a job the same good way every time.</dd>
@@ -575,7 +650,7 @@ tests/                     26 tests</code></pre>
     </section>
 
     <section id="appendix">
-      <h2><span class="num">15</span>Appendix: sources</h2>
+      <h2><span class="num">17</span>Appendix: sources</h2>
       <h3>About the subject of the reel</h3>
       <ul>
         <li><a href="https://www.st.com/content/st_com/en/support/learning/essentials-and-insights/mems/how-does-a-mems-sensor-work.html">STMicroelectronics: How does a MEMS sensor work?</a></li>
