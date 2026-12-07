@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wordsync Harness Build Notes</title>
+<meta name="description" content="How we built a harness that lets a coding agent direct word-synced explainer videos: the research, the pipeline, the checks, the bugs it caught, and a side-by-side against a bare prompt.">
+<meta property="og:title" content="Wordsync Harness Build Notes">
+<meta property="og:description" content="One sentence in, a researched, voiced, word-synced, quality-checked explainer reel out. The full build story.">
+<meta property="og:image" content="media/side-by-side-poster.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #FBFBF9; --surface: #FFFFFF; --sunk: #F2F2EF; --ink: #15171C; --muted: #5A616E; --faint: #8A909B;
+  --line: #E3E3DE; --accent: #2F6FEB; --accent-soft: rgba(47,111,235,0.10); --gold: #B07A00; --gold-soft: rgba(201,138,0,0.12);
+  --good: #17803D; --bad: #C2372B; --code-bg: #F4F4F1;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C0D10; --surface: #13151A; --sunk: #181B21; --ink: #ECEEF2; --muted: #A2A9B6; --faint: #737B88;
+    --line: #262A32; --accent: #6EA2FF; --accent-soft: rgba(110,162,255,0.12); --gold: #F6C453; --gold-soft: rgba(246,196,83,0.12);
+    --good: #4ADE80; --bad: #F87171; --code-bg: #171A20;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C0D10; --surface: #13151A; --sunk: #181B21; --ink: #ECEEF2; --muted: #A2A9B6; --faint: #737B88;
+  --line: #262A32; --accent: #6EA2FF; --accent-soft: rgba(110,162,255,0.12); --gold: #F6C453; --gold-soft: rgba(246,196,83,0.12);
+  --good: #4ADE80; --bad: #F87171; --code-bg: #171A20;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 24px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.65; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+img, video { max-width: 100%; display: block; }
+code { font-family: var(--mono); font-size: 0.86em; background: var(--code-bg); border: 1px solid var(--line); border-radius: 5px; padding: 0.08em 0.35em; }
+pre { font-family: var(--mono); font-size: 13.5px; line-height: 1.55; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; overflow-x: auto; margin: 18px 0; }
+pre code { background: none; border: 0; padding: 0; font-size: inherit; }
+.c-k { color: var(--accent); } .c-s { color: var(--gold); } .c-c { color: var(--faint); }
+
+/* Layout */
+.hero { border-bottom: 1px solid var(--line); background: radial-gradient(ellipse 80% 60% at 50% 0%, var(--accent-soft), transparent 70%); }
+.hero-inner { max-width: 1120px; margin: 0 auto; padding: 72px 24px 48px; }
+.kicker { font-family: var(--mono); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+h1 { font-size: clamp(34px, 5.4vw, 60px); line-height: 1.04; letter-spacing: -0.03em; margin: 0 0 18px; font-weight: 800; max-width: 18ch; text-wrap: balance; }
+h2, h3 { text-wrap: balance; }
+.lede { font-size: clamp(18px, 2.1vw, 21px); color: var(--muted); max-width: 60ch; margin: 0 0 22px; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; color: var(--faint); }
+.hero-media { margin-top: 36px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.hero-media video { width: 100%; max-width: 760px; border-radius: 14px; border: 1px solid var(--line); background: #000; }
+.hero-media .cap { font-size: 14px; color: var(--faint); max-width: 760px; }
+.layout { max-width: 1120px; margin: 0 auto; padding: 0 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px; }
+@media (min-width: 1080px) { .layout { grid-template-columns: 220px minmax(0, 1fr); } }
+nav.toc { display: none; }
+@media (min-width: 1080px) {
+  nav.toc { display: block; position: sticky; top: 24px; align-self: start; padding-top: 48px; font-size: 14px; }
+  nav.toc ol { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  nav.toc li { counter-increment: s; margin: 0 0 8px; }
+  nav.toc a { color: var(--muted); text-decoration: none; display: block; }
+  nav.toc a::before { content: counter(s, decimal-leading-zero) "  "; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+  nav.toc a:hover { color: var(--ink); }
+  nav.toc .toc-title { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); margin-bottom: 14px; }
+}
+main { min-width: 0; padding: 48px 0 96px; max-width: 760px; }
+section { margin: 0 0 72px; }
+h2 { font-size: clamp(26px, 3.2vw, 34px); letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 18px; font-weight: 800; }
+h2 .num { font-family: var(--mono); font-size: 14px; color: var(--accent); letter-spacing: 0.08em; display: block; margin-bottom: 8px; font-weight: 500; }
+h3 { font-size: 20px; letter-spacing: -0.01em; margin: 32px 0 10px; font-weight: 700; }
+p { margin: 0 0 16px; }
+ul, ol { padding-left: 22px; margin: 0 0 16px; }
+li { margin: 0 0 6px; }
+.wide { margin-left: 0; margin-right: 0; }
+@media (min-width: 1080px) { .wide { margin-right: -200px; } }
+
+/* Components */
+.plain { background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 12px; padding: 16px 18px; margin: 20px 0; }
+.plain strong:first-child { display: block; font-size: 12px; font-family: var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+.plain p:last-child { margin: 0; }
+details { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); margin: 18px 0; }
+details > summary { cursor: pointer; padding: 14px 18px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 10px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::before { content: "+"; font-family: var(--mono); color: var(--accent); width: 14px; }
+details[open] > summary::before { content: "\2212"; }
+details > summary .tag { font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); margin-left: auto; }
+details > .body { padding: 0 18px 16px; }
+details > .body > :first-child { margin-top: 0; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 24px 0; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.stat b { display: block; font-size: 28px; letter-spacing: -0.02em; line-height: 1.1; }
+.stat span { font-size: 13.5px; color: var(--muted); }
+.table-wrap { overflow-x: auto; margin: 18px 0 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12.5px; font-family: var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); font-weight: 500; background: var(--sunk); }
+tr:last-child td { border-bottom: 0; }
+td.ok { color: var(--good); font-weight: 600; white-space: nowrap; }
+td.no { color: var(--bad); font-weight: 600; white-space: nowrap; }
+td code, th code { white-space: nowrap; }
+.pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 24px 0; counter-reset: st; }
+.stage { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 12px; counter-increment: st; }
+.stage::before { content: counter(st); position: absolute; top: 12px; right: 14px; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+.stage b { display: block; font-size: 15px; margin-bottom: 2px; }
+.stage .who { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.stage .who.agent { color: var(--gold); } .stage .who.harness { color: var(--accent); }
+.stage p { font-size: 14px; color: var(--muted); margin: 6px 0 0; line-height: 1.5; }
+.figure { margin: 26px 0; }
+.figure figcaption { font-size: 14px; color: var(--faint); margin-top: 10px; }
+.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.duo img, .duo video, .trio img { border-radius: 10px; border: 1px solid var(--line); width: 100%; }
+.media-label { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+.bug { border-left: 3px solid var(--gold); padding: 2px 0 2px 16px; margin: 22px 0; }
+.bug h3 { margin-top: 0; }
+.bug .found { font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gold); }
+svg.diagram { width: 100%; height: auto; display: block; }
+svg.diagram text { font-family: var(--sans); fill: var(--ink); }
+svg.diagram .mono { font-family: var(--mono); }
+svg.diagram .muted { fill: var(--muted); }
+svg.diagram .lane { fill: var(--sunk); }
+svg.diagram .word { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1; }
+svg.diagram .page { fill: var(--surface); stroke: var(--line); }
+svg.diagram .cue { fill: var(--gold); }
+svg.diagram .cuetext { fill: var(--gold); font-size: 11px; }
+svg.diagram .grid { stroke: var(--line); }
+svg.diagram .kick { fill: var(--accent); }
+.diagram-box { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; overflow-x: auto; }
+.diagram-box svg { min-width: 640px; }
+.glossary dt { font-weight: 700; margin-top: 12px; }
+.glossary dd { margin: 2px 0 0; color: var(--muted); }
+footer { border-top: 1px solid var(--line); padding: 32px 24px 48px; text-align: center; font-size: 14px; color: var(--faint); }
+.theme-btn { position: fixed; right: 16px; bottom: 16px; z-index: 5; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 8px 14px; font: 500 13px var(--sans); cursor: pointer; }
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .hero-inner { padding: 48px 16px 32px; }
+  .layout { padding: 0 16px; }
+  .trio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .duo { gap: 8px; }
+  pre { font-size: 12.5px; padding: 12px 14px; }
+}
+</style>
+</head>
+<body>
+<button class="theme-btn" type="button" id="themeBtn" aria-label="Switch light or dark theme">Theme</button>
+
+<header class="hero">
+  <div class="hero-inner">
+    <p class="kicker">Build notes · December 2026</p>
+    <h1>Teaching an AI agent to direct video, not just make it</h1>
+    <p class="lede">We built a harness that turns one sentence into a researched, voiced explainer reel where every picture lands on its spoken word, then checks the finished video frame by frame before calling it done. This is the whole story: what we studied, how it works, what it caught, and how it compares with the usual way.</p>
+    <div class="meta"><span>Built with Claude Code</span><span>Remotion · TypeScript · Python · Swift</span><span>About 25 minutes to read</span></div>
+    <div class="hero-media">
+      <video src="media/side-by-side.mp4" poster="media/side-by-side-poster.jpg" controls playsinline preload="metadata"></video>
+      <div class="cap">Left: what an agent makes from one bare prompt. Right: the same subject made with the harness. Both are exactly 5 seconds. Turn the sound on: only the right one speaks.</div>
+    </div>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="toc" aria-label="Contents">
+    <div class="toc-title">Contents</div>
+    <ol>
+      <li><a href="#short">The short version</a></li>
+      <li><a href="#why">Why build this</a></li>
+      <li><a href="#research">What we studied</a></li>
+      <li><a href="#clock">The core idea</a></li>
+      <li><a href="#pipeline">The pipeline</a></li>
+      <li><a href="#rules">Rules as code</a></li>
+      <li><a href="#qa">How we know it is good</a></li>
+      <li><a href="#compare">The two videos</a></li>
+      <li><a href="#bugs">What it caught</a></li>
+      <li><a href="#arch">Architecture</a></li>
+      <li><a href="#cost">Cost and speed</a></li>
+      <li><a href="#pm">For product and marketing</a></li>
+      <li><a href="#limits">Limits and next steps</a></li>
+      <li><a href="#glossary">Glossary</a></li>
+      <li><a href="#appendix">Appendix</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="short">
+      <h2><span class="num">01</span>The short version</h2>
+      <ul>
+        <li><strong>The problem.</strong> Coding agents like Claude Code can already make videos by writing animation code. What they lack is direction: when to show what, how to open, how to keep a viewer watching. Left alone they produce a nice clip, not a reel people finish.</li>
+        <li><strong>What we built.</strong> A harness: a command-line pipeline, a set of written rules, and a battery of automatic checks that an agent runs from a single sentence. The voice becomes the clock. Every visual is pinned to the exact word it illustrates, and a misplaced visual is rejected before anything renders.</li>
+        <li><strong>How we know it works.</strong> The finished file is measured by instruments that do not trust the plan: a second speech recognition pass, frame-by-frame motion analysis, on-device text recognition, and isolated re-renders of single frames. Our reel passed all 21 gates.</li>
+        <li><strong>The result.</strong> The same 5-second subject made two ways. The bare-prompt version is silent and opens on a question in text. The harness version speaks, opens mid-motion, and lands every picture on its word.</li>
+      </ul>
+      <div class="stats">
+        <div class="stat"><b>21 / 21</b><span>quality gates passed on the final reel</span></div>
+        <div class="stat"><b>100%</b><span>of visual cues land on their word (vs 40% for random frames)</span></div>
+        <div class="stat"><b>0 ms</b><span>offset between the soundtrack and the timing it was built on</span></div>
+        <div class="stat"><b>~30 s</b><span>machine time, voice to QA report, on a laptop</span></div>
+      </div>
+    </section>
+
+    <section id="why">
+      <h2><span class="num">02</span>Why build this</h2>
+      <p>Short explainer reels ("how does a touchscreen feel your finger?") are among the most-watched formats on Instagram, TikTok and YouTube Shorts. They are also expensive to make by hand: a script, a voiceover, an illustrator and a motion designer, and days of keyframing so the animation follows the voice.</p>
+      <p>A commercial product, <a href="https://getkeyframes.com/products/full-visual">Keyframes Full Visual</a>, sells a folder that a coding agent opens and runs to make these reels, and its founder's own reels built this way have passed ten million plays. That is a strong market signal: the bottleneck is not the AI's ability to draw, it is the craft knowledge of a motion designer. Their own guide puts the gap well: a bare prompt gives you "a clip, not a finished reel".</p>
+      <p>So the question we set out to answer: can that craft be written down so precisely that an agent cannot ignore it, and can the result be checked by machines instead of by eye?</p>
+      <div class="plain"><strong>In plain terms</strong><p>A harness is the rails, rules and safety checks around an AI agent. The agent still does the creative work, but the harness decides the order of steps, refuses work that breaks the rules, and inspects the result. Think of it as the difference between asking a talented intern for a video and giving them a production pipeline with a checklist and a reviewer.</p></div>
+    </section>
+
+    <section id="research">
+      <h2><span class="num">03</span>What we studied</h2>
+      <p>Before writing any code we studied how the best version of this works today, from four angles.</p>
+      <h3>1. The product and its site</h3>
+      <p>We read the product page, setup guide, help centre, comparison and pricing pages and their guides, and watched every video on the product page frame by frame (15 clips, turned into contact sheets). What it is: a downloadable folder for Claude Code or Codex. You type a slash command with a subject; the agent researches it, writes a script with several candidate openings, generates a voice through your own text-to-speech key, records the time of every spoken word, then writes one animated scene per beat as React code and renders the reel on your computer.</p>
+      <h3>2. Their ads</h3>
+      <p>The Meta Ad Library listed 30 of their ads; after removing duplicate uploads, 11 distinct ad videos ran between late October and late November 2026, under five angles: social proof (millions of views), the product promise (give the AI your idea), the formula (why the reels go viral), comment-to-get-the-link, and "made in one shot from one prompt". We transcribed every ad locally. The ads are unusually explicit about method. Paraphrased, the formula is:</p>
+      <ol>
+        <li>In the very first second, the strangest part is already happening. No title card.</li>
+        <li>You see every sentence the moment you hear it.</li>
+        <li>The payoff comes at the end, so people watch to the end, which the platforms reward.</li>
+        <li>Show the mechanism, do not describe it. Pick a subject the viewer is touching right now.</li>
+        <li>Write five openings and keep the one that stops the scroll; source every fact.</li>
+      </ol>
+      <h3>3. Their best reel</h3>
+      <p>The founder's most-played reel explains touchscreens (over 13 million plays, 84 seconds). We studied its first 5 seconds at three frames per second, because that is exactly the length of our test. On frame zero a finger and a pen are already approaching the glass. The caption sits at the top and builds word by word; the current word is bold, earlier words dim, and one keyword per line wears a blue selection box like a design tool. Labels such as "glass" and "wires" pop in on the exact word that names them, and when the voice says the pen is ignored, the camera pushes in on the pen. One continuous world, no cuts.</p>
+      <h3>4. Open source</h3>
+      <p>We surveyed around ten open-source projects (Remotion and its agent skills, HyperFrames, kazi, explainroo, claude-video-kit, Code2Video and others) plus the timing tools (whisper.cpp, WhisperX, forced aligners). None is a clone of this product. The closest, kazi, contributed two useful rules: land a visual about three frames before its word, and judge whether visuals hit their words by comparing against random frames.</p>
+      <details><summary>Research method and tools <span class="tag">Under the hood</span></summary><div class="body">
+        <ul>
+          <li>Site videos downloaded and sampled with ffmpeg into contact sheets (2 to 3 frames per second).</li>
+          <li>Ads pulled from the public Meta Ad Library through an API marketplace, deduplicated by creative, and transcribed on-device with whisper.cpp (no cloud transcription).</li>
+          <li>The top reel fetched by URL, its first 5 seconds sampled at 3 fps, its audio transcribed with timestamps.</li>
+          <li>Open-source survey run by a research sub-agent using the GitHub API (stars, last commit, licence) and web search, with a written recommendation.</li>
+          <li>We did not reuse any of their code, assets, prompts or footage. This page shows only media we made.</li>
+        </ul>
+      </div></details>
+    </section>
+
+    <section id="clock">
+      <h2><span class="num">04</span>The core idea: the voice is the clock</h2>
+      <p>Most video tools put time on a timeline that a person drags around. Here, time comes from the voice. The harness records exactly when each word is spoken, and everything else (pictures, captions, labels, titles) is pinned to a word, never to a typed-in time. If the voice is re-recorded faster or slower, every visual moves with it automatically.</p>
+      <figure class="figure wide">
+        <div class="diagram-box">
+          <svg class="diagram" viewBox="0 0 1000 300" role="img" aria-label="Timeline of the 5 second reel: thirteen spoken words across 300 frames, three caption pages, nine visual cues each sitting at the start of its word, and a title at the end.">
+            <g class="mono" font-size="11">
+              <text x="6" y="42" class="muted">VOICE</text>
+              <text x="6" y="128" class="muted">CAPTION</text>
+              <text x="6" y="188" class="muted">PICTURE</text>
+              <text x="6" y="268" class="muted">TITLE</text>
+            </g>
+            <!-- frame grid: x = 70 + frame * 3.0 -->
+            <g class="grid">
+              <line x1="70" y1="14" x2="70" y2="286"/><line x1="220" y1="14" x2="220" y2="286"/><line x1="370" y1="14" x2="370" y2="286"/><line x1="520" y1="14" x2="520" y2="286"/><line x1="670" y1="14" x2="670" y2="286"/><line x1="820" y1="14" x2="820" y2="286"/><line x1="970" y1="14" x2="970" y2="286"/>
+            </g>
+            <g class="mono muted" font-size="10">
+              <text x="70" y="298" text-anchor="middle">0 s</text><text x="220" y="298" text-anchor="middle">0.83</text><text x="370" y="298" text-anchor="middle">1.67</text><text x="520" y="298" text-anchor="middle">2.5</text><text x="670" y="298" text-anchor="middle">3.33</text><text x="820" y="298" text-anchor="middle">4.17</text><text x="970" y="298" text-anchor="middle">5 s</text>
+            </g>
+            <!-- words (start,end frames from words.json) -->
+            <g>
+              <rect class="word" x="79" y="26" width="42" height="26" rx="4"/><text x="100" y="44" text-anchor="middle" font-size="11">Your</text>
+              <rect class="word" x="121" y="26" width="69" height="26" rx="4"/><text x="155" y="44" text-anchor="middle" font-size="11">phone</text>
+              <rect class="word" x="190" y="26" width="66" height="26" rx="4"/><text x="223" y="44" text-anchor="middle" font-size="11">feels</text>
+              <rect class="word" x="256" y="26" width="93" height="26" rx="4"/><text x="302" y="44" text-anchor="middle" font-size="11">gravity</text>
+              <rect class="word" x="349" y="26" width="57" height="26" rx="4"/><text x="377" y="44" text-anchor="middle" font-size="11">with</text>
+              <rect class="word" x="406" y="26" width="6" height="26" rx="2"/><text x="409" y="66" text-anchor="middle" font-size="10" class="muted">a</text>
+              <rect class="word" x="412" y="26" width="66" height="26" rx="4"/><text x="445" y="44" text-anchor="middle" font-size="11">speck</text>
+              <rect class="word" x="478" y="26" width="30" height="26" rx="4"/><text x="493" y="44" text-anchor="middle" font-size="10">of</text>
+              <rect class="word" x="508" y="26" width="87" height="26" rx="4"/><text x="551" y="44" text-anchor="middle" font-size="11">silicon</text>
+              <rect class="word" x="595" y="26" width="90" height="26" rx="4"/><text x="640" y="44" text-anchor="middle" font-size="11">hanging</text>
+              <rect class="word" x="685" y="26" width="39" height="26" rx="4"/><text x="704" y="44" text-anchor="middle" font-size="10">on</text>
+              <rect class="word" x="724" y="26" width="39" height="26" rx="4"/><text x="743" y="44" text-anchor="middle" font-size="10">tiny</text>
+              <rect class="word" x="763" y="26" width="150" height="26" rx="4"/><text x="838" y="44" text-anchor="middle" font-size="11">springs.</text>
+            </g>
+            <!-- caption pages -->
+            <g font-size="11">
+              <rect class="page" x="70" y="110" width="270" height="28" rx="5"/><text x="205" y="128" text-anchor="middle">Your phone / feels gravity</text>
+              <rect class="page" x="340" y="110" width="246" height="28" rx="5"/><text x="463" y="128" text-anchor="middle">with a speck / of silicon</text>
+              <rect class="page" x="586" y="110" width="384" height="28" rx="5"/><text x="778" y="128" text-anchor="middle">hanging / on tiny springs.</text>
+            </g>
+            <!-- cues: x = 70 + frame*3 -->
+            <g>
+              <path class="cue" d="M70 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="70" y="204" text-anchor="start">hook</text>
+              <path class="cue" d="M112 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="112" y="220" text-anchor="middle">glint</text>
+              <path class="cue" d="M181 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="181" y="204" text-anchor="middle">lens flare</text>
+              <path class="cue" d="M247 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="247" y="220" text-anchor="middle">g arrow</text>
+              <rect x="394" y="172" width="90" height="10" rx="5" fill="var(--gold)" opacity="0.35"/><path class="cue" d="M394 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="430" y="204" text-anchor="middle">push through lens</text>
+              <path class="cue" d="M499 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="510" y="220" text-anchor="middle">silicon</text>
+              <path class="cue" d="M586 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="590" y="204" text-anchor="middle">mass sags</text>
+              <path class="cue" d="M715 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="712" y="220" text-anchor="middle">combs</text>
+              <path class="cue" d="M754 170 l7 7 l-7 7 l-7 -7 z"/><text class="cuetext" x="770" y="204" text-anchor="middle">springs glow</text>
+            </g>
+            <!-- title -->
+            <rect class="kick" x="790" y="252" width="180" height="24" rx="5" opacity="0.85"/><text x="880" y="268" text-anchor="middle" font-size="11" fill="#fff">ACCELEROMETER</text>
+          </svg>
+        </div>
+        <figcaption>The real timeline of our reel at 60 frames per second (300 frames). Each gold marker is a visual cue, pinned in the plan to the word directly above it and placed 3 frames early, so the eye arrives as the ear does. Data from the run's <code>words.json</code> and generated cue table.</figcaption>
+      </figure>
+      <details><summary>What "pinned to a word" looks like in practice <span class="tag">Under the hood</span></summary><div class="body">
+        <p>The agent writes cues in <code>plan.json</code> by word, not by time:</p>
+<pre><code>{ <span class="c-s">"id"</span>: <span class="c-s">"sag"</span>,
+  <span class="c-s">"at"</span>: { <span class="c-s">"word"</span>: <span class="c-s">"hanging"</span>, <span class="c-s">"offsetMs"</span>: -50 },
+  <span class="c-s">"kind"</span>: <span class="c-s">"state"</span>,
+  <span class="c-s">"shows"</span>: <span class="c-s">"the mass drops and bounces on its springs, the top springs stretch"</span>,
+  <span class="c-s">"region"</span>: [300, 800, 480, 700] }</code></pre>
+        <p><code>reel plan</code> resolves every anchor against the measured word times and writes a typed TypeScript module. Scene code then reads cues by name, so a typo is a compile error and nothing in the scene contains a hand-typed frame number:</p>
+<pre><code><span class="c-c">// generated.ts (written by the harness)</span>
+<span class="c-k">export const</span> CUES = { <span class="c-s">"hook"</span>: 0, <span class="c-s">"phone-glint"</span>: 14, <span class="c-s">"sag"</span>: 172, <span class="c-s">"springs-glow"</span>: 228, ... } <span class="c-k">as const</span>;
+<span class="c-k">export type</span> CueId = <span class="c-k">keyof typeof</span> CUES;
+
+<span class="c-c">// a scene (written by the agent)</span>
+<span class="c-k">const</span> { sec } = useReel&lt;CueId&gt;();
+<span class="c-k">const</span> sag = M.sagPx * damped(sec(<span class="c-s">"sag"</span>), 2.3, 0.3);  <span class="c-c">// physics starts on the word</span></code></pre>
+      </div></details>
+    </section>
+
+    <section id="pipeline">
+      <h2><span class="num">05</span>The pipeline, step by step</h2>
+      <p>One sentence goes in. Eight steps run, each a single command. Gold steps are the agent's creative work; blue steps are the harness. A step refuses to run on stale or broken inputs and always says what to fix.</p>
+      <div class="pipeline">
+        <div class="stage"><span class="who agent">Agent</span><b>Research</b><p>Find how it really works. Every claim gets a source link, or the check fails.</p></div>
+        <div class="stage"><span class="who agent">Agent</span><b>Script</b><p>Five candidate openings, pick one, write about 13 words for 5 seconds.</p></div>
+        <div class="stage"><span class="who harness">Harness</span><b>Voice</b><p>Text to speech, silence trimmed, sped up (pitch kept) to fit, loudness set.</p></div>
+        <div class="stage"><span class="who harness">Harness</span><b>Timing</b><p>Speech recognition finds when each word starts; matched to the script.</p></div>
+        <div class="stage"><span class="who agent">Agent</span><b>Plan</b><p>Decide what the viewer sees on each important word.</p></div>
+        <div class="stage"><span class="who harness">Harness</span><b>Lint + code</b><p>Direction rules checked; the plan becomes typed code.</p></div>
+        <div class="stage"><span class="who agent">Agent</span><b>Scenes</b><p>Draw the world in code: the phone, the chip, the physics.</p></div>
+        <div class="stage"><span class="who harness">Harness</span><b>Render + QA</b><p>Render, then 21 checks on the finished file. Fix and repeat until it passes.</p></div>
+      </div>
+      <h3>1. Research</h3>
+      <p>The agent writes <code>research.md</code>: one claim per line, each with a link it actually opened. For our reel: a phone's accelerometer is a tiny silicon mass on springs, gravity makes it sag, and the sag is read as a change in capacitance between interlocking comb-shaped fingers (sources: STMicroelectronics, an arXiv paper modelling the phone accelerometer, and patents). The check refuses placeholders and claims without real links.</p>
+      <h3>2. Script</h3>
+      <p>Five openings, the chosen one, and the exact words to speak. Ours: <em>"Your phone feels gravity with a speck of silicon hanging on tiny springs."</em> Thirteen words. The check enforces that the voice opens with the chosen hook word for word, bans preamble openers ("did you know", "in this video"), checks the speaking rate fits the length, and confirms every claim used exists in the research.</p>
+      <h3>3. Voice</h3>
+      <p>The harness picks the best available voice provider (ElevenLabs, OpenAI, Gemini, or the Mac's built-in voice offline), trims leading and trailing silence, and if the speech is too long, speeds it up without changing pitch, up to 15%. It then sets loudness to a broadcast standard. Our take needed a 1.136x speed-up to fit.</p>
+      <h3>4. Timing</h3>
+      <p>The voice is transcribed on-device with word timestamps, and the transcript is aligned to the script with a classic sequence-alignment algorithm, so one misheard word cannot shift every word after it. All 13 words matched. A sanity guard refuses timings that look like a recogniser malfunction (more on that in <a href="#bugs">section 9</a>).</p>
+      <h3>5. Plan</h3>
+      <p>The agent decides the visual story word by word: on "phone" a light sweeps the glass; on "gravity" a gold arrow falls; on "speck" the camera pushes through a magnifier into the chip; on "hanging" the mass drops and bounces; on "springs" they glow and a title appears.</p>
+      <h3>6. Lint and code generation</h3>
+      <p>Ten direction rules run (next section). If they pass, the plan is compiled into typed constants and the composition registry is regenerated.</p>
+      <h3>7. Scenes</h3>
+      <p>The agent draws the world in SVG with React. Layout and physics live in one file of pure functions (where the phone is, where the chip is, how far the mass hangs) so every layer agrees. Caption, keyword boxes, labels, titles, grain and the voice track belong to the harness, so the agent never has to rebuild them.</p>
+      <h3>8. Render and QA</h3>
+      <p>The reel renders at 1080 by 1920, 60 frames per second, in about 7 seconds on a laptop. Then the QA stage measures the finished file. The agent reads the failures, fixes, and runs it again until every gate passes. It also reads a contact sheet of the key frames, because a person should look too.</p>
+      <details><summary>The commands, exactly as run <span class="tag">Under the hood</span></summary><div class="body">
+<pre><code>reel doctor                                   <span class="c-c"># machine check</span>
+reel new phone-down --title "How your phone knows which way is down" --seconds 5
+reel check phone-down                         <span class="c-c"># research + script rules</span>
+reel voice phone-down --provider gemini --voice Charon
+reel align phone-down                         <span class="c-c"># words.json</span>
+reel plan phone-down                          <span class="c-c"># lint + generated.ts</span>
+reel stills phone-down --frames 0,75,262      <span class="c-c"># look before rendering</span>
+reel render phone-down
+reel qa phone-down                            <span class="c-c"># 21 gates</span>
+reel status phone-down                        <span class="c-c"># which stages are stale</span>
+reel all phone-down --revoice                 <span class="c-c"># the whole chain again with a new voice take</span></code></pre>
+        <p>With an agent, all of it starts from one slash command: <code>/explainer how your phone knows which way is down</code>.</p>
+      </div></details>
+    </section>
+
+    <section id="rules">
+      <h2><span class="num">06</span>Direction rules, written as code</h2>
+      <p>Most "AI video" advice lives in prompts, which an agent can forget or reinterpret. Here every rule a motion designer would apply is either enforced by a check or computed by the engine. A rule with no check is a habit; these are not habits.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Rule</th><th>Why it matters</th><th>Enforced by</th></tr></thead>
+        <tbody>
+          <tr><td>Something is already moving on frame 0</td><td>Viewers decide to stay in the first second</td><td>Lint D1, QA Q4</td></tr>
+          <tr><td>The voice starts within 0.35 s</td><td>Silence at the start reads as a slow video</td><td>Lint D2</td></tr>
+          <tr><td>A picture lands 0 to 6 frames before its word, never more than 1 frame late</td><td>The eye must not wait for the ear</td><td>Lint D3, QA Q5</td></tr>
+          <tr><td>Every sentence has at least one visual on its words</td><td>Show it, don't just say it</td><td>Lint D4</td></tr>
+          <tr><td>Something new happens at least every 1.2 s</td><td>Dead air loses viewers</td><td>Lint D5, QA Q7</td></tr>
+          <tr><td>No more than three visual events in 0.2 s</td><td>Clutter reads as noise</td><td>Lint D6</td></tr>
+          <tr><td>One boxed keyword per caption page</td><td>Guides the eye to the idea</td><td>Lint D7, QA Q9</td></tr>
+          <tr><td>The voice fits the length with a tail</td><td>The last picture needs time to land</td><td>Voice stage, lint D8</td></tr>
+          <tr><td>Name what the viewer is looking at</td><td>Labels turn pictures into learning</td><td>Lint D10, QA Q9</td></tr>
+          <tr><td>Open on the strangest true thing, five hooks, every fact sourced</td><td>The hook decides the scroll; trust decides the share</td><td><code>reel check</code></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="qa">
+      <h2><span class="num">07</span>How we know it is good</h2>
+      <p>The plan can be perfect and the video still wrong: a frame can render differently, audio can shift during encoding, text can be unreadable. So QA ignores the plan and measures the finished MP4 with independent instruments. Here is the final run of our reel.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Gate</th><th>What it checks, in plain words</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td><code>Q1</code></td><td>Right size (1080x1920), 60 fps, 5 seconds, has sound</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q2</code></td><td>Loudness at the level platforms expect (-16.5 LUFS), no clipping</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q3</code></td><td>A fresh listen to the final file hears the script exactly (0% word error), and the soundtrack sits on the same clock the timings came from (0 ms offset)</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q4</code></td><td>The first frame has content and is already moving</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q5</code></td><td>Each visual cue causes motion where and when it should: 100% of cues, against 40% for randomly picked frames</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q6</code></td><td>The caption changes on every spoken word (100%)</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q7</code></td><td>No frozen stretch, no harsh flashes</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q8</code></td><td>Frames rendered on their own match the full render (37.9 to 43.1 dB similarity), so no frame depends on hidden state</td><td class="ok">pass</td></tr>
+          <tr><td><code>Q9</code></td><td>On-device text recognition can read each boxed keyword and the title where they belong</td><td class="ok">pass</td></tr>
+        </tbody>
+      </table></div>
+      <figure class="figure wide">
+        <img src="media/qa-motion-chart.png" alt="Line chart of motion per frame across the reel, with blue vertical lines at each cue; every cue line sits at the start of a motion spike." loading="lazy" style="border-radius:10px;border:1px solid var(--line);background:#fff">
+        <figcaption>The motion chart QA draws. The black line is how much the picture changes per frame; blue lines are cues. A cue that does not start a spike is a visual that missed its word.</figcaption>
+      </figure>
+      <details><summary>How each instrument works <span class="tag">Under the hood</span></summary><div class="body">
+        <ul>
+          <li><strong>Word error rate:</strong> whisper.cpp re-transcribes the MP4's audio with no hint of the script, so it cannot be biased toward passing.</li>
+          <li><strong>Soundtrack sync:</strong> normalised cross-correlation of 1 ms loudness envelopes between the rendered audio and the voice file the timings were measured on. Must be within one frame (16.7 ms).</li>
+          <li><strong>Cue landing:</strong> frames are decoded with ffmpeg into numpy; per-frame difference is measured inside each cue's declared screen region. A cue passes if the 12 frames after it move clearly more than the frames before it. The same test on 60 random frames gives the chance rate, so "100% vs 40%" is a real lift, not luck.</li>
+          <li><strong>Caption sync:</strong> the same difference test on the caption band at every word start.</li>
+          <li><strong>Seek safety:</strong> three frames are rendered in fresh, separate processes in shuffled order and compared to the same frames of the full render (PSNR). Animation that secretly depends on previous frames fails this.</li>
+          <li><strong>OCR:</strong> a 35-line Swift tool using Apple's Vision framework, compiled once and cached. Lookalike letters from other alphabets are folded before matching.</li>
+        </ul>
+      </div></details>
+    </section>
+
+    <section id="compare">
+      <h2><span class="num">08</span>The two videos</h2>
+      <p>To make the comparison fair, version A was not made by us. A separate, fresh agent with no knowledge of the harness received one plain request: make a 5-second vertical explainer about how your phone knows which way is down, and render it. It used Remotion, the same video framework, and took about five minutes. Version B was made with the harness.</p>
+      <div class="duo wide">
+        <div><video src="media/a-bare-prompt.mp4" poster="media/a-poster.jpg" controls playsinline preload="none"></video><div class="media-label"><strong>A: the usual way.</strong> One bare prompt. Silent, 30 fps.</div></div>
+        <div><video src="media/b-harness.mp4" poster="media/b-poster.jpg" controls playsinline preload="none"></video><div class="media-label"><strong>B: the harness.</strong> Voiced, word-synced, 60 fps, passed QA.</div></div>
+      </div>
+      <p>Both were then measured with the same instruments (<code>reel compare</code>):</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Measure</th><th>A: bare prompt</th><th>B: harness</th></tr></thead>
+        <tbody>
+          <tr><td>Voice</td><td>none</td><td>13 words, all heard back correctly</td></tr>
+          <tr><td>On screen at 0.5 s</td><td>A question in text: "How does your phone know which way is down?"</td><td>The phone mid-turn with a magnifier on its chip</td></tr>
+          <tr><td>Most words on screen at once</td><td>22</td><td>8</td></tr>
+          <tr><td>Motion in the first quarter second (per second)</td><td>35</td><td>77</td></tr>
+          <tr><td>Average motion (per second)</td><td>28</td><td>60</td></tr>
+          <tr><td>Frames where nothing changes</td><td>15%</td><td>0%</td></tr>
+          <tr><td>Pictures timed to speech</td><td>not possible (no voice)</td><td>9 of 9 cues on their word</td></tr>
+        </tbody>
+      </table></div>
+      <div class="plain"><strong>What A did well</strong><p>A is genuinely good work: a clean layout, a correct explanation, consistent physics between the phone and the close-up, and it fixed two of its own layout problems. It is exactly what a capable agent produces without direction: a tidy explainer slide that reads like a presentation. B is built to be watched: it opens mid-action, speaks, and shows each idea the instant it is said.</p></div>
+      <div class="trio wide">
+        <div><img src="media/b-at-0.0.jpg" alt="Frame zero of version B: a phone already tilting, a magnifier on its chip showing a silicon structure." loading="lazy"><div class="media-label">0.0 s: already moving</div></div>
+        <div><img src="media/b-at-1.9.jpg" alt="Version B at 1.9 seconds: the camera mid-push through the magnifier into the silicon." loading="lazy"><div class="media-label">1.9 s: through the lens</div></div>
+        <div><img src="media/b-at-4.5.jpg" alt="Version B at 4.5 seconds: the silicon mass on glowing gold springs, labelled, with the title ACCELEROMETER." loading="lazy"><div class="media-label">4.5 s: springs, named</div></div>
+      </div>
+    </section>
+
+    <section id="bugs">
+      <h2><span class="num">09</span>What the harness caught</h2>
+      <p>The most convincing argument for a harness is what happened while building this one. Each of these problems would have shipped in a normal workflow. Each one was caught by a check, fixed at its cause, and then locked in with an automated test so it cannot come back.</p>
+      <div class="bug"><span class="found">Caught by the timing sanity guard</span><h3>Word timings that were pure fiction</h3><p>The first alignment claimed the last word lasted 25 seconds and nine words were squeezed into a third of a second. The cause was a single flag passed to the speech recogniser that disables its timestamps; it then invents them. The flag is gone, and the harness now refuses timings that look like that pattern instead of quietly building a broken video on them.</p></div>
+      <div class="bug"><span class="found">Caught by testing the checks themselves</span><h3>A blank template passed the script check</h3><p>Placeholder hooks counted as five hooks and "https://..." counted as a source. The checks now reject placeholders, demand real links, and require an actual voice script. A check that passes an empty form is worse than no check.</p></div>
+      <div class="bug"><span class="found">Caught by reading the geometry before rendering</span><h3>Silicon fingers that would have passed through each other</h3><p>The mass was set to sag 22 pixels in a gap only 11 pixels wide, so the comb fingers would have collided. The parts were resized, and a test now simulates all 300 frames to prove the fingers never touch, overshoot included.</p></div>
+      <div class="bug"><span class="found">Caught by the review stills</span><h3>The gravity arrow was invisible</h3><p>Its glow effect was attached to a perfectly vertical line, which in SVG has a zero-width box, so the effect erased the line. Only the arrowhead showed. One setting fixed it (and the same pass gave the phone a lock screen so it reads as a phone at a glance).</p>
+        <div class="duo" style="max-width:420px"><div><img src="media/bug-arrow-before.jpg" alt="Before: the gravity arrow shows only a letter g and an arrowhead, no shaft." loading="lazy"><div class="media-label">Before</div></div><div><img src="media/bug-arrow-after.jpg" alt="After: a full gold arrow shaft falls beside the phone, which now shows a lock screen." loading="lazy"><div class="media-label">After</div></div></div>
+      </div>
+      <div class="bug"><span class="found">Caught by QA gate Q4</span><h3>The hook moved too slowly</h3><p>The phone started its turn gently, so the first quarter second barely moved. The curve now starts before frame zero at full speed; motion in the first quarter second went from 0.23 to 1.27 on the gate's scale (the bar is 0.25).</p></div>
+      <div class="bug"><span class="found">Caught by OCR (gate Q9)</span><h3>The title collided with the disclaimer</h3><p>Text recognition read "Magnified illustration" and "ACCELEROMETER" as one line: they overlapped on screen. The disclaimer moved to its own band. The same check also exposed that OCR sometimes returns a Cyrillic letter that looks like a Latin C, so matching now folds lookalike letters.</p></div>
+      <div class="bug"><span class="found">Caught by the motion chart</span><h3>Two visuals arrived late</h3><p>A light sweep peaked 12 frames after its word because it eased in too gently, and a label landed while the camera was still moving. The sweep now snaps on the word (lag 2 frames), the camera move is shorter, and the word "silicon" got a picture of its own: a sheen across the silicon mass.</p></div>
+      <div class="bug"><span class="found">Caught by questioning a failing gate</span><h3>A quality check that measured the wrong thing</h3><p>On a re-recorded take, the timing-drift gate failed at 170 ms. Instead of loosening the threshold, we measured the soundtrack directly by cross-correlation: offset 0 ms. The real cause was the second, unbiased transcription sometimes slipping a whole word. The audio waveform settled which one was right. Drift is now measured exactly, and the transcription disagreement is reported as a note, not a failure.</p></div>
+      <figure class="figure wide">
+        <img src="media/qa-contact-sheet.jpg" alt="Contact sheet of version B: frame zero and the frame just after each of the eight cues, labelled with the cue name and frame number." loading="lazy" style="border-radius:10px;border:1px solid var(--line)">
+        <figcaption>The QA contact sheet the agent reviews after every render: frame zero and the moment after each cue.</figcaption>
+      </figure>
+    </section>
+
+    <section id="arch">
+      <h2><span class="num">10</span>Architecture and engineering choices</h2>
+      <p>The harness is about 3,700 lines of TypeScript, 220 lines of Python, 35 lines of Swift and a small Bash entry point, with 26 automated tests.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Language</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td>TypeScript (Node)</td><td>The <code>reel</code> CLI: contracts, voice processing, alignment, plan resolution, direction lint, code generation, render and QA orchestration</td></tr>
+          <tr><td>TypeScript + React (Remotion)</td><td>The video engine (caption, keyword box, labels, title, grain) and per-reel scene code; every frame a pure function of time</td></tr>
+          <tr><td>Python (numpy, Pillow)</td><td>Frame analysis: motion per region, caption sync, freezes, flashes, seek PSNR, contact sheets, charts; run through <code>uv</code> with inline dependencies</td></tr>
+          <tr><td>Swift (Apple Vision)</td><td>On-device OCR of keywords and titles</td></tr>
+          <tr><td>C++ tools via CLI</td><td>whisper.cpp for speech recognition, ffmpeg for audio, loudness, decoding and encoding</td></tr>
+          <tr><td>Markdown</td><td>The agent's operating manual, the direction spec, the slash command and skill</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Six principles</h3>
+      <ol>
+        <li><strong>One clock.</strong> <code>words.json</code> is the only source of timing. Seconds become frames in exactly one function.</li>
+        <li><strong>Anchors, not numbers.</strong> Visuals are placed by word in the plan; the plan compiles to typed constants; a wrong cue name fails the build.</li>
+        <li><strong>Content-addressed stages.</strong> Each stage records hashes of what it read and wrote. Change the voice and the timing is refused as stale instead of silently reused. <code>reel status</code> shows exactly what is out of date.</li>
+        <li><strong>Pure frames.</strong> No state, effects, clocks or unseeded randomness in scene code; physics is closed-form (a damped spring is a formula of time). That is what makes any frame renderable alone, and QA proves it.</li>
+        <li><strong>Independent instruments.</strong> QA never trusts the plan. It listens, watches and reads the finished file with tools that share no code with the stages that made it.</li>
+        <li><strong>Fail loudly, with a fix.</strong> Every error says what to do next, because the reader is often an agent that will act on it.</li>
+      </ol>
+      <details><summary>Data contracts <span class="tag">Under the hood</span></summary><div class="body">
+        <p>Every file between stages is validated with a schema (zod). An excerpt of <code>words.json</code> from the run:</p>
+<pre><code>{ <span class="c-s">"fps"</span>: 60, <span class="c-s">"durationInFrames"</span>: 300,
+  <span class="c-s">"words"</span>: [
+    { <span class="c-s">"i"</span>: 0, <span class="c-s">"text"</span>: <span class="c-s">"Your"</span>,    <span class="c-s">"start"</span>: 0.045, <span class="c-s">"end"</span>: 0.29, <span class="c-s">"startFrame"</span>: 3,  <span class="c-s">"source"</span>: <span class="c-s">"asr"</span>, <span class="c-s">"confidence"</span>: 0.922 },
+    { <span class="c-s">"i"</span>: 1, <span class="c-s">"text"</span>: <span class="c-s">"phone"</span>,   <span class="c-s">"start"</span>: 0.29,  <span class="c-s">"end"</span>: 0.66, <span class="c-s">"startFrame"</span>: 17, <span class="c-s">"source"</span>: <span class="c-s">"asr"</span>, <span class="c-s">"confidence"</span>: 0.995 },
+    { <span class="c-s">"i"</span>: 3, <span class="c-s">"text"</span>: <span class="c-s">"gravity"</span>, <span class="c-s">"start"</span>: 1.03,  <span class="c-s">"end"</span>: 1.55, <span class="c-s">"startFrame"</span>: 62, <span class="c-s">"source"</span>: <span class="c-s">"asr"</span>, <span class="c-s">"confidence"</span>: 0.999 }
+  ],
+  <span class="c-s">"alignment"</span>: { <span class="c-s">"matched"</span>: 13, <span class="c-s">"interpolated"</span>: 0, <span class="c-s">"meanAbsOnsetSnapMs"</span>: 15 } }</code></pre>
+        <p>Alignment: script tokens and recognised words are aligned with Needleman-Wunsch on normalised text (fuzzy matches above 0.7 similarity), unmatched words are interpolated by length between known neighbours, word starts after a pause are snapped to the steepest rise in the audio energy, and starts are made strictly increasing. When a provider returns per-character timings (ElevenLabs), those are mapped through the trim, speed-up and pre-roll the voice stage applied, and recognition becomes a cross-check.</p>
+        <p>Voice: silence bounds from a 5 ms energy envelope, an <code>atempo</code> speed-up capped at 1.15x, then two-pass EBU R128 loudness normalisation in linear mode (no pumping).</p>
+      </div></details>
+      <details><summary>Repository layout <span class="tag">Under the hood</span></summary><div class="body">
+<pre><code>SPEC.md                    direction rules, each mapped to its check
+AGENTS.md                  stage-by-stage manual for agents
+.claude/commands/          /explainer slash command
+.claude/skills/            explainer-reel skill
+src/core/                  schemas, paths, content-hashed state
+src/text/                  tokenizer, research and script rules
+src/voice/  src/audio/     providers; trim, tempo fit, loudness, sync
+src/timing/                recognition, alignment, onset snapping, sanity guard
+src/plan/                  anchors, caption paging, direction lint, codegen
+src/stages/                pipeline, render, qa, compare, doctor
+video/src/engine/          useReel hooks, caption, keyword box, labels, title
+video/src/reels/&lt;slug&gt;/    the only code the agent writes per reel
+qa/analyze.py              frame analysis
+qa/ocr/ocr.swift           Vision OCR
+tests/                     26 tests</code></pre>
+      </div></details>
+    </section>
+
+    <section id="cost">
+      <h2><span class="num">11</span>Cost and speed</h2>
+      <div class="stats">
+        <div class="stat"><b>&lt; $0.01</b><span>voice per take (Gemini Flash TTS, about $0.002)</span></div>
+        <div class="stat"><b>&lt; $0.02</b><span>all external API spend, research included</span></div>
+        <div class="stat"><b>7 s</b><span>to render 300 frames at 1080x1920</span></div>
+        <div class="stat"><b>~30 s</b><span>full chain: new voice, timing, plan, render and QA</span></div>
+      </div>
+      <p>Everything else runs locally and free: speech recognition, rendering, analysis and OCR. The real cost of a reel is the agent's time writing the research, plan and scene code; we did not benchmark that separately here because this run also built the harness itself. One honest caveat: Remotion requires a paid company licence for companies with more than three people.</p>
+    </section>
+
+    <section id="pm">
+      <h2><span class="num">12</span>For product and marketing</h2>
+      <h3>What this unlocks</h3>
+      <ul>
+        <li><strong>Explainers on demand.</strong> One sentence in, a finished vertical reel out: researched, sourced, voiced, captioned and checked.</li>
+        <li><strong>Consistency.</strong> The rules that make reels work (hook in the first second, show it on the word, payoff at the end) are applied every time, not when someone remembers.</li>
+        <li><strong>Trust.</strong> Every fact in the voice is traceable to a source, and every reel ships with a QA report you can read.</li>
+        <li><strong>Re-cuts for free.</strong> New voice, faster read, different length: the visuals re-time themselves.</li>
+      </ul>
+      <h3>How to brief it</h3>
+      <p>Pick a subject your audience physically touches or sees every day, phrase it as a question they have never asked out loud, and give it a length. "How does your phone know which way is down, 5 seconds" is a complete brief.</p>
+      <h3>How it compares with the commercial pack</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th></th><th>Commercial pack (from its public pages)</th><th>This harness</th></tr></thead>
+        <tbody>
+          <tr><td>Workflow</td><td>Slash command, research, script, voice, word timing, code scenes, render</td><td>Same shape, each step a checked command</td></tr>
+          <tr><td>Art direction</td><td>A refined look, proven reels, an optional animated character of you</td><td>A clean house look; scene quality depends on the agent's scene code</td></tr>
+          <tr><td>Checks</td><td>The agent reviews its own frames</td><td>21 automated gates on the finished file, plus the direction lint before render</td></tr>
+          <tr><td>Timing safety</td><td>Scenes start on their word</td><td>Cue names are compiled types; stale timing is refused</td></tr>
+          <tr><td>Price</td><td>$99 launch ($199 list), one-time</td><td>Internal; pennies of API spend per reel</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="limits">
+      <h2><span class="num">13</span>Limits and next steps</h2>
+      <ul>
+        <li><strong>The look is only as good as the scene code.</strong> The harness makes direction precise and verified; it does not replace taste. The reference reels use lit, textured, almost 3D illustration; ours is clean flat SVG.</li>
+        <li><strong>English only</strong> for now, because timing comes from English speech recognition unless a provider returns its own timings.</li>
+        <li><strong>Five seconds is a test.</strong> The format that performs runs 60 to 90 seconds. Longer reels exercise chapter markers, beat planning and asset reuse that this run did not need.</li>
+      </ul>
+      <p>Next: an ElevenLabs key for exact provider timings, a full 60 to 90 second reel, a library of reusable scene components (phone, chip, hand, field lines), and an art-direction pass toward lit, textured objects.</p>
+    </section>
+
+    <section id="glossary">
+      <h2><span class="num">14</span>Glossary</h2>
+      <dl class="glossary">
+        <dt>Agent</dt><dd>An AI that does multi-step work with tools (reading files, running commands), such as Claude Code.</dd>
+        <dt>Harness</dt><dd>The pipeline, rules and checks around an agent that make it do a job the same good way every time.</dd>
+        <dt>Remotion</dt><dd>A framework that renders videos from React code; each frame is drawn by a function of time.</dd>
+        <dt>Cue</dt><dd>A visual event (something appears, moves or changes) pinned to a spoken word.</dd>
+        <dt>Frame, fps</dt><dd>A video is a series of still frames; 60 fps means 60 frames per second, so one frame is about 17 ms.</dd>
+        <dt>TTS</dt><dd>Text to speech: a synthetic voiceover.</dd>
+        <dt>Alignment</dt><dd>Working out exactly when each word of the script is spoken in the audio.</dd>
+        <dt>Seek-safe</dt><dd>Any single frame renders identically whether or not the frames before it were rendered.</dd>
+        <dt>LUFS</dt><dd>A loudness unit used by broadcasters and platforms to keep volume consistent.</dd>
+        <dt>OCR</dt><dd>Optical character recognition: software reading text from an image.</dd>
+        <dt>WER</dt><dd>Word error rate: the share of words a listener (here, software) gets wrong.</dd>
+        <dt>PSNR</dt><dd>A measure of how identical two images are; above 30 dB looks identical to the eye.</dd>
+        <dt>Contact sheet</dt><dd>A grid of key frames from a video, for review at a glance.</dd>
+      </dl>
+    </section>
+
+    <section id="appendix">
+      <h2><span class="num">15</span>Appendix: sources</h2>
+      <h3>About the subject of the reel</h3>
+      <ul>
+        <li><a href="https://www.st.com/content/st_com/en/support/learning/essentials-and-insights/mems/how-does-a-mems-sensor-work.html">STMicroelectronics: How does a MEMS sensor work?</a></li>
+        <li><a href="https://arxiv.org/pdf/1507.02224">A mechanical model of the smartphone's accelerometer (arXiv)</a></li>
+        <li><a href="https://maketecheasier.com/how-phone-accelerometer-works/">How a phone accelerometer works (Make Tech Easier)</a></li>
+        <li><a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/11377346">US patent 11377346: low-noise multi-axis MEMS accelerometer</a></li>
+        <li><a href="https://image-ppubs.uspto.gov/dirsearch-public/print/downloadPdf/8320970">US patent 8320970: mobile device display management</a></li>
+      </ul>
+      <h3>About the product we studied</h3>
+      <ul>
+        <li><a href="https://getkeyframes.com/products/full-visual">Keyframes Full Visual product page</a> and its setup, help, pricing and guide pages</li>
+        <li>The public Meta Ad Library (11 distinct ad videos, October to November 2026)</li>
+      </ul>
+      <h3>Open-source prior art</h3>
+      <ul>
+        <li><a href="https://github.com/remotion-dev/remotion">Remotion</a>, <a href="https://github.com/heygen-com/hyperframes">HyperFrames</a>, <a href="https://github.com/syydaniel/kazi">kazi</a>, <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>, <a href="https://github.com/vincentsch/explainroo">explainroo</a>, <a href="https://github.com/showlab/Code2Video">Code2Video</a></li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<footer>Built with Claude Code, December 2026. Every image and video on this page was made by us; none of the studied product's media is reproduced.</footer>
+
+<script>
+(function () {
+  var btn = document.getElementById("themeBtn");
+  var root = document.documentElement;
+  try { var saved = localStorage.getItem("theme"); if (saved) root.setAttribute("data-theme", saved); } catch (e) {}
+  btn.addEventListener("click", function () {
+    var dark = root.getAttribute("data-theme") ? root.getAttribute("data-theme") === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var next = dark ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("theme", next); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>
